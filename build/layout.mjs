@@ -4,6 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { biz, suburbs, services, img } from './site.config.mjs';
 
+/* Sales Brain lead endpoint for this client (from inputs/lead-form.json). */
+export const LEAD_ACTION = 'https://app.salesbrain.com.au/api/lead/3f7c6bed-5f53-4b60-8dc3-303dba039018';
+
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /* The stylesheet is inlined into every page. It costs ~7 KB gzipped per
@@ -341,18 +344,21 @@ ${suburbs.slice(0, 7).map((s) => `            <li>${s}</li>`).join('\n')}
 /* ---------------- Quote form ----------------
    One markup source used twice: inline in the contact hero, and inside the
    site-wide modal. `id` namespaces every field so both can coexist. */
-export function quoteForm(id, { compact = false } = {}) {
+export function quoteForm(id, { compact = false, sourcePage = '/' } = {}) {
   const f = (n) => `${id}-${n}`;
-  // `name` attributes are the GoHighLevel contact field keys and must not be
-  // renamed — they are what the CRM matches submissions against:
+  // `name` attributes are the CRM field keys and must not be renamed:
   //   full_name · email · phone · service_needed · property_address ·
   //   property_size · job_notes
-  // No `action` attribute: the form targets the current page, which is HTTPS.
-  // Never point this at `mailto:` — that is not a "potentially trustworthy"
-  // URL, so Chrome marks the form insecure, disables autofill and warns the
-  // visitor. Submissions are captured by the GoHighLevel tracker on the
-  // native submit event; site.js then sends the visitor to /thank-you/.
-  return `<form class="quote-form" id="${f('form')}" data-quote-form method="post" novalidate>
+  // Posts to Sales Brain's lead endpoint (multipart), which saves the lead and
+  // puts it into the client's CRM. Without JS the browser posts straight there
+  // and is redirected to /thank-you/; with JS site.js fetches the same FormData.
+  return `<form class="quote-form" id="${f('form')}" data-quote-form action="${LEAD_ACTION}" method="post" enctype="multipart/form-data">
+              <input type="hidden" name="source_page" value="${esc(sourcePage)}">
+              <input type="hidden" name="redirect" value="${biz.origin}/thank-you/">
+              <div class="hp-field" aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
+                <label for="${f('_hp_url')}">Leave this empty</label>
+                <input type="text" id="${f('_hp_url')}" name="_hp_url" tabindex="-1" autocomplete="off">
+              </div>
               <div class="field-row">
                 <div class="field">
                   <label for="${f('full_name')}">Full name</label>
@@ -401,9 +407,6 @@ ${services.map((s) => `                    <option>${s.short.replace(/&amp;/g, '
                 <textarea id="${f('job_notes')}" name="job_notes"${compact ? ' rows="3"' : ''} placeholder="How often you'd like us, access notes, anything that's been left too long..."></textarea>
               </div>
               <button type="submit" class="btn btn--brass" style="width:100%;justify-content:center">Send Quote Request <span class="btn-arrow" aria-hidden="true"></span></button>
-              <noscript>
-                <p class="form-note">This form needs JavaScript to send. Please call <a href="${biz.phoneHref}">${biz.phoneDisplay}</a> or email <a href="mailto:${biz.email}">${biz.email}</a> and we'll get straight back to you.</p>
-              </noscript>
               <p class="form-note" data-form-status role="status">Free, no obligation. We reply to every enquiry — or call <a href="${biz.phoneHref}">${biz.phoneDisplay}</a> if you'd rather talk it through.</p>
             </form>`;
 }
@@ -411,14 +414,14 @@ ${services.map((s) => `                    <option>${s.short.replace(/&amp;/g, '
 /* Site-wide quote modal. Every body CTA is a real link to /contact/, so the
    page still works with JavaScript off; the script upgrades those links into
    modal triggers. */
-export function quoteModal() {
+export function quoteModal(sourcePage = '/') {
   return `<dialog class="quote-modal" id="quote-modal" aria-labelledby="quote-modal-title">
     <div class="quote-modal__inner">
       <button type="button" class="quote-modal__close" data-quote-close aria-label="Close quote form">&times;</button>
       <p class="eyebrow">Free Quote — No Obligation</p>
       <h2 class="h2" id="quote-modal-title" style="font-size:clamp(26px,3vw,34px);margin:10px 0 8px">Request your <span class="accent">free quote</span></h2>
       <p class="small" style="margin-bottom:24px">Tell us about the property and we'll come back with a fixed price. Servicing 18 suburbs across South-East Melbourne.</p>
-      ${quoteForm('modal', { compact: true })}
+      ${quoteForm('modal', { compact: true, sourcePage })}
     </div>
   </dialog>`;
 }
@@ -465,11 +468,14 @@ export function page({
   return `<!DOCTYPE html>
 <html lang="en-AU">
 <head>
+<!-- sales-brain:analytics -->
+<script>addEventListener('load',function(){try{if(!/\\/(thank-?you|thanks)(\\/|$)/i.test(location.pathname)||typeof gtag!=='function')return;var k='sb-lead:'+location.pathname+location.search;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');gtag('event','generate_lead',{page_path:location.pathname});}catch(e){}});</script>
+<!-- /sales-brain:analytics -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
-${keywords ? `<meta name="keywords" content="${esc(keywords)}">\n` : ''}<link rel="canonical" href="${url}">
+<link rel="canonical" href="${url}">
 <meta name="robots" content="${noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'}">
 <meta name="author" content="${esc(biz.legalName)}">
 <meta name="geo.region" content="AU-VIC">
@@ -517,17 +523,6 @@ ${preloadHero ? `<link rel="preload" as="image" href="${widestVariant(preloadHer
   gtag('config', 'G-KZYXSGKZTT');
 </script>
 
-<!-- GoHighLevel external tracking (page analytics + form submission capture).
-     defer, not blocking: loaded without it this script held up first render by
-     ~3.1s on mobile. defer still guarantees it runs before DOMContentLoaded,
-     so its document-level submit listener is attached well before anyone can
-     fill in the form. -->
-<link rel="preconnect" href="https://link.msgsndr.com" crossorigin>
-<script defer
-  src="https://link.msgsndr.com/js/external-tracking.js"
-  data-tracking-id="tk_32ff295ccd334631b71115e471523a19">
-</script>
-
 <!-- Marks the document scriptable before first paint, so the scroll-reveal
      copy starts hidden instead of flashing in and then being hidden. The
      timer is the failsafe: if site.js never loads, everything is shown
@@ -545,7 +540,7 @@ ${header(active)}
 ${bodyHtml}
 </main>
 ${footer()}
-${slug === 'contact' ? '' : quoteModal() + '\n'}<script src="/assets/js/site.js" defer></script>
+${slug === 'contact' ? '' : quoteModal('/' + (slug ? slug + '/' : '')) + '\n'}<script src="/assets/js/site.js" defer></script>
 </body>
 </html>
 `;

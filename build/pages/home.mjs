@@ -64,7 +64,7 @@ const faqs = [
     a: 'We service the full South-East Melbourne corridor, extending up to Braeside, including Pakenham, Officer, Nar Nar Goon, Beaconsfield, Berwick, Harkaway, Narre Warren, Narre Warren North, Lysterfield, Botanic Ridge, Devon Meadows, Tynong, Pakenham Upper, Beaconsfield Upper, Cranbourne South, Maryknoll, Guys Hill, and Koo Wee Rup.' }
 ];
 
-const body = `  <section class="hero">
+const body = `  <section class="hero" data-hero>
     <div class="hero__skew" aria-hidden="true"></div>
     <div class="shell hero__inner">
       <div class="grid-2 grid-2--wide">

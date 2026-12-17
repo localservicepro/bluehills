@@ -11,7 +11,7 @@ const faqs = [
   { q: 'Do you charge for travel?', a: 'No. There is no travel charge for properties inside our 18-suburb service area. If you are just outside it, ask anyway — we regularly travel further for the right client.' }
 ];
 
-const body = `  <section class="hero hero--page" style="padding-bottom:80px">
+const body = `  <section class="hero hero--page" data-hero style="padding-bottom:80px">
     <div class="hero__skew" aria-hidden="true"></div>
     <div class="shell hero__inner">
       <nav class="crumbs" aria-label="Breadcrumb" style="margin-bottom:28px">
@@ -32,7 +32,7 @@ const body = `  <section class="hero hero--page" style="padding-bottom:80px">
         <div class="form-card form-card--hero contact-hero__form">
           <h2 class="h3" style="font-size:18px;margin-bottom:6px">Tell us about your property</h2>
           <p class="small" style="margin-bottom:22px">The more detail you give us, the more accurate the first response.</p>
-          ${quoteForm('contact')}
+          ${quoteForm('contact', { sourcePage: '/contact/' })}
         </div>
 
         <div class="contact-hero__extra">

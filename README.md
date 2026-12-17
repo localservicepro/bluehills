@@ -106,44 +106,36 @@ Body sections carry a single quote CTA only; call and email buttons were
 removed from page bodies at the client's request. The phone number remains in
 the header, the footer, the contact page and the mobile menu.
 
-### GoHighLevel integration
+### Lead delivery (Sales Brain)
 
-`external-tracking.js` (tracking id `tk_32ff295ccd334631b71115e471523a19`) is
-loaded in `<head>` on every page, and the form is built to GHL's capture rules:
-rendered in the page DOM inside a real `<form>` (no iframe), no disabled
-fields, a native `<button type="submit">`, and `<input type="email"
-name="email">` / `<input type="tel" name="phone">` for contact matching.
+The quote form posts (`method="post"`, `enctype="multipart/form-data"`) to the
+Sales Brain lead endpoint `LEAD_ACTION` in `build/layout.mjs`
+(`https://app.salesbrain.com.au/api/lead/3f7c6bed-5f53-4b60-8dc3-303dba039018`).
+Sales Brain saves the lead and puts it into the client's GoHighLevel account
+through its own connection (fields mapped, Lead Source and contact source set).
+The GHL `external-tracking.js` script was removed in December 2026, so each
+enquiry reaches the CRM once. Do not add it back, and do not add a CRM form
+embed.
+
+Each form also sends hidden `source_page` (the page path) and `redirect`
+(`https://www.bluehillsgpm.com.au/thank-you/`), plus an empty honeypot
+`_hp_url`. Without JavaScript the browser posts straight to the endpoint,
+which redirects to `/thank-you/`. With JavaScript, `site.js` checks the
+fields, sends the same `FormData` with `fetch()` (`Accept: application/json`),
+then goes to `/thank-you/?name=<first name>`. On a network error it falls
+back to a normal submit.
 
 **Field `name` attributes are the CRM keys. Do not rename them:**
 
-| Field | `name` | GHL token |
-| --- | --- | --- |
-| Full name | `full_name` | `{{contact.full_name}}` |
-| Email | `email` | `{{contact.email}}` |
-| Phone | `phone` | `{{contact.phone}}` |
-| Service needed | `service_needed` | `{{contact.service_needed}}` |
-| Property address | `property_address` | `{{contact.property_address}}` |
-| Property size | `property_size` | `{{contact.property_size}}` |
-| Job notes | `job_notes` | — |
-
-The form has **no `action` attribute** — it targets the current HTTPS page.
-Do not set `action="mailto:..."`: a `mailto:` URL is not "potentially
-trustworthy", so Chrome marks the whole form insecure, disables autofill and
-shows the visitor *"This form is not secure. Autofill has been turned off."*
-
-**GHL is the only delivery path.** On submit, `site.js` disables the button,
-shows "Sending your request…", waits 600ms so the tracker's beacon can go out,
-then sends the visitor to `/thank-you/`. There is no email fallback: if Form
-Submissions is switched off in GHL, enquiries are lost silently. A `<noscript>`
-block points JavaScript-less visitors at the phone number and email.
-
-The handler is written not to interfere with capture: it never calls
-`stopPropagation()`, so the submit event still reaches GHL's document-level
-listener, and `preventDefault()` only cancels the browser's own navigation.
-Keep both properties if you edit it.
-
-Form Analytics and Form Submissions must be enabled in the GHL settings for
-this to record anything — that is a dashboard setting, not a code change.
+| Field | `name` |
+| --- | --- |
+| Full name | `full_name` |
+| Email | `email` |
+| Phone | `phone` |
+| Service needed | `service_needed` |
+| Property address | `property_address` |
+| Property size | `property_size` |
+| Job notes | `job_notes` |
 
 `/thank-you/` is `noindex, follow` and deliberately left out of `sitemap.xml`.
 It is also the natural conversion trigger for GHL workflows and Google Ads.

@@ -51,7 +51,7 @@ const notFound = page({
         <p class="lead lead--light">The page you were after does not exist, or it has moved. Everything Blue Hills does is one click away below.</p>
         <div class="btn-row">
           <a class="btn btn--brass" href="/">Back to Home</a>
-          <a class="btn btn--ghost-light" href="/contact/">Get a Quote</a>
+          <a class="btn btn--ghost-light" href="/contact/" data-quote-open>Get a Quote</a>
         </div>
       </div>
     </div>

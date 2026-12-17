@@ -184,30 +184,27 @@
   }
 
   /* ---------- Quote forms ----------
-     Submissions are captured by GoHighLevel's external-tracking.js, which
-     listens for the native `submit` event at document level. This handler
-     is deliberately built not to interfere with that:
+     The form posts to Sales Brain's lead endpoint (its `action`), which saves
+     the lead and puts it into the client's CRM. With JS we send the same
+     FormData with fetch() and go to /thank-you/?name=<first name>; on a
+     network error we fall back to a normal submit, which the endpoint
+     redirects to /thank-you/ itself.
 
-       - it never calls stopPropagation(), so the event still reaches GHL;
-       - preventDefault() only cancels the browser's own navigation, not the
-         dispatch of the event itself;
-       - the redirect runs on a short timeout so the tracker's beacon has
-         gone out before the page unloads.
-
-     Field `name` attributes are the GHL contact keys — do not rename them. */
+     Field `name` attributes are the CRM keys — do not rename them. */
   var THANK_YOU = '/thank-you/';
-  var BEACON_GRACE_MS = 600;
 
   document.querySelectorAll('form[data-quote-form]').forEach(function (form) {
     var submitting = false;
 
     form.addEventListener('submit', function (e) {
-      if (typeof form.reportValidity === 'function' && !form.reportValidity()) return;
+      if (typeof form.reportValidity === 'function' && !form.reportValidity()) { e.preventDefault(); return; }
+      if (!window.fetch || !window.FormData) return;
       e.preventDefault();
       if (submitting) return;
       submitting = true;
 
       var button = form.querySelector('button[type="submit"]');
+      var label = button ? button.innerHTML : '';
       if (button) {
         button.disabled = true;
         button.textContent = 'Sending…';
@@ -216,7 +213,19 @@
       var status = form.querySelector('[data-form-status]');
       if (status) status.textContent = 'Sending your request…';
 
-      window.setTimeout(function () { window.location.assign(THANK_YOU); }, BEACON_GRACE_MS);
+      var data = new FormData(form);
+      var first = String(data.get('full_name') || '').trim().split(/\s+/)[0] || '';
+      try { if (first) sessionStorage.setItem('lead-name', first); } catch (err) {}
+
+      fetch(form.action, { method: 'POST', body: data, headers: { Accept: 'application/json' } })
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          window.location.assign(THANK_YOU + (first ? '?name=' + encodeURIComponent(first) : ''));
+        })
+        .catch(function () {
+          if (button) { button.disabled = false; button.innerHTML = label; }
+          HTMLFormElement.prototype.submit.call(form);
+        });
     });
   });
 
